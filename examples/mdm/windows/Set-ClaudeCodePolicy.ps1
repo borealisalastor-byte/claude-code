@@ -12,7 +12,18 @@ deployed settings; see https://code.claude.com/docs/en/settings for available ke
 
 $ErrorActionPreference = 'Stop'
 
-$dir = Join-Path $env:ProgramFiles 'ClaudeCode'
+# Claude Code reads this file from the 64-bit Program Files only. Intune runs a
+# platform script in the 32-bit PowerShell host unless "Run script in 64 bit
+# PowerShell Host" is Yes, where $env:ProgramFiles names "Program Files (x86)":
+# the policy lands where Claude Code never looks and the script still reports
+# success. ProgramW6432 always names the 64-bit directory, and is unset only on
+# a 32-bit-only Windows, where this stops instead of writing a file nothing reads.
+$programFiles = if ($env:ProgramW6432) { $env:ProgramW6432 } else { $env:ProgramFiles }
+if (-not $programFiles -or $programFiles -match '\(x86\)$') {
+  throw "Expected the 64-bit Program Files directory, found '$programFiles'. Run this script on 64-bit Windows with 'Run script in 64 bit PowerShell Host' set to Yes."
+}
+
+$dir = Join-Path $programFiles 'ClaudeCode'
 New-Item -ItemType Directory -Path $dir -Force | Out-Null
 
 $json = @'
